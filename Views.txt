@@ -1,0 +1,52 @@
+CREATE VIEW top_5_popular_items AS
+SELECT 
+    i.name AS item_name,
+    SUM(oi.quantity) AS total_quantity_ordered
+FROM 
+    ORDERED_ITEMS oi
+JOIN 
+    ITEMS i ON oi.ITEM_ID = i.ITEM_ID
+GROUP BY 
+    i.name
+ORDER BY 
+    total_quantity_ordered DESC
+LIMIT 5;
+
+CREATE VIEW customer_order_summary AS
+SELECT 
+    c.customer_id,
+    c.first_name,
+    c.last_name,
+    COUNT(o.order_id) AS total_orders,
+    SUM(o.points_applied) AS total_points_used
+FROM 
+    CUSTOMERS c
+LEFT JOIN 
+    ORDERS o ON c.customer_id = o.customer_id
+GROUP BY 
+    c.customer_id;
+
+CREATE VIEW customer_avg_rating AS
+SELECT 
+    c.customer_id,
+    c.first_name,
+    c.last_name,
+    ROUND(AVG(r.rating), 2) AS avg_rating
+FROM 
+    CUSTOMERS c
+JOIN 
+    REVIEWS r ON c.customer_id = r.customer_id
+GROUP BY 
+    c.customer_id;
+
+CREATE VIEW simple_payments_view AS
+SELECT 
+    payment_id,
+    owner_id,
+    type,
+    provider,
+    is_default
+FROM 
+    PAYMENTS
+WHERE 
+    is_default = TRUE;

@@ -1,0 +1,99 @@
+-- List customer names, their orders, and the restaurant each order came from
+SELECT c.first_name || ' ' || c.last_name AS customer_name,
+       r.name AS restaurant_name,
+       o.time_placed,
+       o.points_applied
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+JOIN restaurants r ON o.restaurant_id = r.restaurant_id;
+
+-- Show average review rating per customer (only customers who left reviews)
+SELECT c.first_name || ' ' || c.last_name AS customer_name,
+       ROUND(AVG(r.rating), 2) AS avg_rating
+FROM customers c
+JOIN reviews r ON c.customer_id = r.customer_id
+GROUP BY c.customer_id;
+
+-- Find customers who left reviews with ratings above the global average
+SELECT c.first_name, c.last_name, r.rating
+FROM reviews r
+JOIN customers c ON c.customer_id = r.customer_id
+WHERE r.rating > (SELECT AVG(rating) FROM reviews);
+
+-- Show all orders where customers applied more than 0 reward points
+SELECT o.order_id, c.first_name, c.last_name, o.points_applied
+FROM orders o
+JOIN customers c ON o.customer_id = c.customer_id
+WHERE o.points_applied > 0;
+
+-- Show which driver delivered which order and from which restaurant
+SELECT e.first_name || ' ' || e.last_name AS driver_name,
+       r.name AS restaurant,
+       o.order_id,
+       o.time_received
+FROM orders o
+JOIN employees e ON o.driver_id = e.employee_id
+JOIN restaurants r ON o.restaurant_id = r.restaurant_id;
+
+-- Get the most recent order placed by each customer
+SELECT o.*
+FROM orders o
+WHERE o.time_placed = (
+    SELECT MAX(o2.time_placed)
+    FROM orders o2
+    WHERE o2.customer_id = o.customer_id
+);
+
+-- Find restaurants with an average review rating of 8 or more
+SELECT r.name,
+       ROUND(AVG(rv.rating), 2) AS avg_rating
+FROM restaurants r
+JOIN orders o ON r.restaurant_id = o.restaurant_id
+JOIN reviews rv ON rv.customer_id = o.customer_id
+GROUP BY r.restaurant_id
+HAVING AVG(rv.rating) >= 8;
+
+-- List drivers who delivered more than 2 orders
+SELECT e.first_name, e.last_name, COUNT(o.order_id) AS deliveries
+FROM employees e
+JOIN orders o ON e.employee_id = o.driver_id
+GROUP BY e.employee_id
+HAVING COUNT(o.order_id) > 2;
+
+-- Find reviews that are higher than the customer's average rating
+SELECT r.*
+FROM reviews r
+WHERE r.rating > (
+    SELECT AVG(r2.rating)
+    FROM reviews r2
+    WHERE r2.customer_id = r.customer_id
+);
+
+-- List all ordered items with restaurant and order details
+SELECT oi.order_id,
+       i.name AS item_name,
+       r.name AS restaurant_name,
+       oi.quantity,
+       oi.price_at_order
+FROM ordered_items oi
+JOIN items i ON oi.item_id = i.item_id
+JOIN orders o ON oi.order_id = o.order_id
+JOIN restaurants r ON i.restaurant_id = r.restaurant_id;
+
+-- Show currently open support tickets and the agents assigned
+SELECT st.ticket_id,
+       st.complaint,
+       st.status,
+       e.first_name || ' ' || e.last_name AS agent
+FROM support_tickets st
+JOIN employees e ON st.agent_id = e.employee_id
+WHERE st.status = 'Open';
+
+-- List top 5 most ordered items by frequency
+SELECT i.name AS item_name,
+       COUNT(*) AS times_ordered
+FROM ordered_items oi
+JOIN items i ON oi.item_id = i.item_id
+GROUP BY i.item_id
+ORDER BY times_ordered DESC
+LIMIT 5;

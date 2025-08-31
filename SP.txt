@@ -1,0 +1,68 @@
+-- 1. Procedure: Update Customer Reward Points
+CREATE OR REPLACE PROCEDURE update_reward_points(IN cust_id INT, IN points INT)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE CUSTOMERS
+    SET REWARD_POINTS = REWARD_POINTS + points
+    WHERE CUSTOMER_ID = cust_id;
+END;
+$$;
+
+-- 2. Procedure: Reassign Support Ticket Agent (with IF condition)
+CREATE OR REPLACE PROCEDURE reassign_agent(IN ticket_id INT, IN new_agent_id INT)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    current_status TEXT;
+BEGIN
+    SELECT STATUS INTO current_status
+    FROM SUPPORT_TICKETS
+    WHERE TICKET_ID = ticket_id;
+
+    IF current_status <> 'Resolved' THEN
+        UPDATE SUPPORT_TICKETS
+        SET AGENT_ID = new_agent_id
+        WHERE TICKET_ID = ticket_id;
+    END IF;
+END;
+$$;
+
+-- 3. Function: Calculate Total Items Ordered for a Customer
+CREATE OR REPLACE FUNCTION get_total_items_by_customer(cust_id INT)
+RETURNS INT
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    total_items INT;
+BEGIN
+    SELECT COALESCE(SUM(OI.QUANTITY), 0)
+    INTO total_items
+    FROM ORDERS O
+    JOIN ORDERED_ITEMS OI ON O.ORDER_ID = OI.ORDER_ID
+    WHERE O.CUSTOMER_ID = cust_id;
+
+    RETURN total_items;
+END;
+$$;
+
+-- 4. Procedure: Add Restaurant if Market Exists
+CREATE OR REPLACE PROCEDURE add_restaurant_if_market_valid(
+    r_name TEXT,
+    r_cuisine TEXT,
+    r_address TEXT,
+    r_market INT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    market_exists BOOLEAN;
+BEGIN
+    SELECT EXISTS (SELECT 1 FROM MARKETS WHERE MARKET_ID = r_market) INTO market_exists;
+
+    IF market_exists THEN
+        INSERT INTO RESTAURANTS(NAME, CUISINE, ADDRESS, MARKET_ID)
+        VALUES (r_name, r_cuisine, r_address, r_market);
+    END IF;
+END;
+$$;

@@ -1,0 +1,66 @@
+CREATE TABLE deleted_customers (
+    customer_id INTEGER,
+    email TEXT,
+    deleted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE OR REPLACE FUNCTION log_customer_delete()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO deleted_customers (customer_id, email)
+    VALUES (OLD.customer_id, OLD.email);
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_log_customer_delete
+AFTER DELETE ON customers
+FOR EACH ROW
+EXECUTE FUNCTION log_customer_delete();
+
+
+CREATE OR REPLACE FUNCTION set_initial_rewards()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.email LIKE '%.edu' THEN
+        NEW.reward_points := 100;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_set_initial_rewards
+BEFORE INSERT ON customers
+FOR EACH ROW
+EXECUTE FUNCTION set_initial_rewards();
+
+CREATE OR REPLACE FUNCTION prevent_salary_decrease()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.salary < OLD.salary THEN
+        RAISE EXCEPTION 'Salary cannot be decreased.';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_prevent_salary_drop
+BEFORE UPDATE OF salary ON employees
+FOR EACH ROW
+EXECUTE FUNCTION prevent_salary_decrease();
+
+CREATE OR REPLACE FUNCTION enforce_single_default_payment()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.is_default THEN
+        UPDATE payments
+        SET is_default = FALSE
+        WHERE owner_id = NEW.owner_id AND payment_id <> NEW.payment_id;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_enforce_single_default_payment
+BEFORE INSERT OR UPDATE OF is_default ON payments
+FOR EACH ROW
+EXECUTE FUNCTION enforce_single_default_payment();
